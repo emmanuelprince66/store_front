@@ -250,9 +250,17 @@ export const Checkout: React.FC<CheckoutProps> = ({
       !cardDetails.cvv ||
       !cardDetails.card_pin);
 
+  const hasRequiredAddress = Boolean(
+    address?.firstName.trim() &&
+      address.lastName.trim() &&
+      address.phone.trim() &&
+      address.email.trim() &&
+      address.country,
+  );
   const isCheckoutIncomplete =
     type === "out-store"
-      ? !address ||
+      ? !hasRequiredAddress ||
+        (!isPickup && !address?.state) ||
         (!isPickup && !selectedShipping) ||
         isCardIncomplete ||
         (allowOnlinePayment && paymentMethod === "BNPL" && isBnplDetailsIncomplete)
@@ -483,14 +491,18 @@ export const Checkout: React.FC<CheckoutProps> = ({
                         Change
                       </button>
                     </div>
-                    <p className="text-sm text-gray-600">
-                      {address.shippingAddress}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      {address.city && `${address.city}, `}
-                      {address.state}, {address.country}
-                    </p>
-                    {address.latitude && address.longitude && (
+                    {!isPickup && (
+                      <>
+                        <p className="text-sm text-gray-600">
+                          {address.shippingAddress}
+                        </p>
+                        <p className="text-sm text-gray-600">
+                          {address.city && `${address.city}, `}
+                          {address.state}, {address.country}
+                        </p>
+                      </>
+                    )}
+                    {!isPickup && address.latitude && address.longitude && (
                       <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-medium">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                         <span>
@@ -553,10 +565,14 @@ export const Checkout: React.FC<CheckoutProps> = ({
             </h2>
             <div className="space-y-4 mb-6">
               {cart.map((item) => {
-                const itemPrice =
+                const rawItemPrice =
                   item.variation?.selling_price ||
                   item.product.selling_price ||
                   0;
+                const parsedItemPrice = Number(rawItemPrice);
+                const itemPrice = Number.isFinite(parsedItemPrice)
+                  ? parsedItemPrice
+                  : 0;
                 const lineDiscount = cartLineDiscount(item);
 
                 const maxQuantity = maxOrderQuantity(
@@ -998,6 +1014,7 @@ export const Checkout: React.FC<CheckoutProps> = ({
           stateList={stateList}
           cityList={cityList}
           handleAddressSave={handleAddressSave}
+          isPickup={isPickup}
         />
       </Modal>
 

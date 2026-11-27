@@ -23,15 +23,42 @@ type CartLinkState =
   | { status: "ready"; storeData: StoreData; added: number; issues: CartLinkIssue[] };
 
 const PAGE_SIZE = 100;
-/** The store endpoint has no product-by-id lookup, so pages are scanned (safety stop: 2,000 products). */
+/** Fallback when the by-id endpoint isn't there: pages are scanned (safety stop: 2,000 products). */
 const MAX_PAGES = 20;
 
-const fetchStorePage = async (storePath: string, page: number): Promise<StoreData> => {
-  const response = await fetch(`${BaseUrl}${storePath}?page=${page}&limit=${PAGE_SIZE}`, {
-    headers: { Accept: "application/json" },
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+class HttpError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`HTTP ${status}`);
+    this.status = status;
+  }
+}
+
+const getJson = async (url: string): Promise<unknown> => {
+  const response = await fetch(url, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new HttpError(response.status);
   return response.json();
+};
+
+const fetchStorePage = async (storePath: string, page: number, limit = PAGE_SIZE): Promise<StoreData> =>
+  (await getJson(`${BaseUrl}${storePath}?page=${page}&limit=${limit}`)) as StoreData;
+
+/**
+ * GET /store/<store>/products/?ids= answers exactly `{ "products": [...] }`, holding only the
+ * requested products that are active and listed on the storefront.
+ */
+const readProductList = (body: unknown): Product[] => {
+  const products = (body as { products?: unknown } | null)?.products;
+  if (!Array.isArray(products)) return [];
+  return (products as (Product | null)[])
+    .filter((item): item is Product => item !== null && typeof item === "object" && item.id != null)
+    .map((item) => ({ ...item, id: String(item.id) }));
+};
+
+/** GET /store/<store>/products/?ids=a,b (or /store/domain/<domain>/products/?ids=) → exactly those products. */
+const fetchProductsByIds = async (storePath: string, ids: string[]): Promise<Product[]> => {
+  const query = ids.map(encodeURIComponent).join(",");
+  return readProductList(await getJson(`${BaseUrl}${storePath}/products/?ids=${query}`));
 };
 
 /**
@@ -56,13 +83,28 @@ export const useCartLink = () => {
     }
     setState({ status: "loading" });
     try {
-      const first = await fetchStorePage(storePath, 1);
+      const ids = requested.map((item) => item.productId);
       const products = new Map<string, Product>();
-      const collect = (data: StoreData) => (data.results?.products ?? []).forEach((product) => products.set(product.id, product));
-      collect(first);
-      const pages = Math.min(first.pages || 1, MAX_PAGES);
-      for (let page = 2; page <= pages && requested.some((item) => !products.has(item.productId)); page += 1) {
-        collect(await fetchStorePage(storePath, page));
+      const collect = (list: Product[]) => list.forEach((product) => products.set(String(product.id), product));
+      // Store info (theme, sell-without-stock) and the linked products, side by side.
+      const [first, byIds] = await Promise.all([
+        fetchStorePage(storePath, 1),
+        ids.length
+          ? fetchProductsByIds(storePath, ids).catch((error: unknown) => {
+              // Only a missing endpoint falls back to scanning the store's pages.
+              if (error instanceof HttpError && error.status === 404) return null;
+              throw error;
+            })
+          : Promise.resolve([] as Product[]),
+      ]);
+      if (byIds) {
+        collect(byIds);
+      } else {
+        collect(first.results?.products ?? []);
+        const pages = Math.min(first.pages || 1, MAX_PAGES);
+        for (let page = 2; page <= pages && requested.some((item) => !products.has(item.productId)); page += 1) {
+          collect((await fetchStorePage(storePath, page)).results?.products ?? []);
+        }
       }
 
       const allow = first.results?.info?.allow_sales_without_stock === true;

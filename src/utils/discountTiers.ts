@@ -97,13 +97,16 @@ interface Discountable {
   selling_price?: number | null;
   discount?: number | string | null;
   discount_threshold?: number | string | null;
+  discount_type?: string | null;
   discount_thresholds?: DiscountThreshold[] | null;
 }
 
 /**
  * The tiers that apply to a product or the chosen variation (variations don't
- * inherit). The older single discount counts as one open-ended tier: a percent
- * off from its threshold, or ₦ off when over 100, since 100%+ can't be meant.
+ * inherit). The older single discount counts as one open-ended tier, typed
+ * by the API's `discount_type`: "PRICE" is ₦ off even at 100 or less (₦80 off
+ * used to show as 80%), "PERCENTAGE" is % off unless over 100. Only a payload
+ * without the field falls back to guessing by size.
  */
 export const tiersFor = (item: Discountable): DiscountThreshold[] => {
   if (item.discount_thresholds?.length) return item.discount_thresholds;
@@ -114,7 +117,11 @@ export const tiersFor = (item: Discountable): DiscountThreshold[] => {
     {
       min_quantity: threshold,
       max_quantity: null,
-      discount_type: value > 100 ? "PRICE" : "PERCENTAGE",
+      discount_type:
+        String(item.discount_type ?? "").toUpperCase() === "PRICE" ||
+        value > 100
+          ? "PRICE"
+          : "PERCENTAGE",
       discount_value: value,
     },
   ];

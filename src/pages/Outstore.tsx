@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { HeroBannerCarousel } from "../components/HeroBannerCarousel";
 import { HeaderSkeleton } from "../components/CardSkeleton";
@@ -28,6 +28,12 @@ export const OutStore = () => {
   );
   const [searchQuery, setSearchQuery] = useState(navState?.search ?? "");
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    if (currentView === "checkout") {
+      window.scrollTo({ top: 0 });
+    }
+  }, [currentView]);
 
   const { slug } = useParams<{ slug: string }>();
   const storeDomain = getCustomStoreDomain();

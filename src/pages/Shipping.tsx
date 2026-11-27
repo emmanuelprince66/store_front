@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 // ============================================
 // FILE: pages/Shipping.tsx
 // Inline courier list rendered directly in the checkout (no modal).
@@ -19,6 +21,8 @@ const CourierOptions = ({
   ratesError,
   refetchShipmentRates,
 }: any) => {
+  const [showAllOptions, setShowAllOptions] = useState(false);
+
   // Loading skeletons
   if (isFetchingRates) {
     return (
@@ -68,9 +72,26 @@ const CourierOptions = ({
     );
   }
 
+  const defaultVisibleCount = 3;
+  const selectedOption = shippingOptions.find(
+    (option: any) => option.id === selectedShipping?.id,
+  );
+  const visibleOptions =
+    showAllOptions || shippingOptions.length <= defaultVisibleCount
+      ? shippingOptions
+      : [
+          ...shippingOptions.slice(0, defaultVisibleCount),
+          ...(selectedOption &&
+          !shippingOptions
+            .slice(0, defaultVisibleCount)
+            .some((option: any) => option.id === selectedOption.id)
+            ? [selectedOption]
+            : []),
+        ];
+
   return (
     <div className="space-y-4 mb-3 gap-3 flex flex-col">
-      {shippingOptions.map((option: any) => {
+      {visibleOptions.map((option: any) => {
         const isSelected = selectedShipping?.id === option.id;
         return (
           <button
@@ -184,6 +205,18 @@ const CourierOptions = ({
           </button>
         );
       })}
+      {shippingOptions.length > defaultVisibleCount && (
+        <button
+          type="button"
+          aria-expanded={showAllOptions}
+          onClick={() => setShowAllOptions((showing) => !showing)}
+          className="self-start text-sm font-medium text-[var(--brand-primary)] hover:underline"
+        >
+          {showAllOptions
+            ? "Show fewer delivery options"
+            : `View all ${shippingOptions.length} delivery options`}
+        </button>
+      )}
     </div>
   );
 };

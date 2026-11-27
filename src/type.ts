@@ -69,6 +69,8 @@ export interface ProductVariation {
   sold: number;
   discount: number;
   discount_threshold: number | null;
+  /** How `discount` is meant: "PRICE" is ₦ off, "PERCENTAGE" is % off. */
+  discount_type?: "PERCENTAGE" | "PRICE" | null;
   /** Volume tiers; when set they replace discount/discount_threshold. */
   discount_thresholds?: DiscountThreshold[] | null;
 }
@@ -104,6 +106,8 @@ export interface Product {
   sold: number;
   discount: number | null;
   discount_threshold: number | null;
+  /** How `discount` is meant: "PRICE" is ₦ off, "PERCENTAGE" is % off. */
+  discount_type?: "PERCENTAGE" | "PRICE" | null;
   /** Volume tiers; when set they replace discount/discount_threshold. */
   discount_thresholds?: DiscountThreshold[] | null;
   category: string;

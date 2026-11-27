@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 const toWhatsAppLink = (phone: string, message?: string) => {
   const digits = phone.replace(/\D/g, "").replace(/^0/, "234");
   const text = message ? `?text=${encodeURIComponent(message)}` : "";
@@ -5,6 +7,7 @@ const toWhatsAppLink = (phone: string, message?: string) => {
 };
 
 export const Footer = ({ storeData }: { storeData: any }) => {
+  const [showAllDeliveryOptions, setShowAllDeliveryOptions] = useState(false);
   const info = storeData?.results?.info;
   const storeName = info?.name || "Store Premium";
   // No fallback — never show a WhatsApp contact that isn't actually this
@@ -24,6 +27,9 @@ export const Footer = ({ storeData }: { storeData: any }) => {
   const deliveryOptions = (storeData?.results?.shipping || []).filter(
     (s: any) => s.visible,
   );
+  const visibleDeliveryOptions = showAllDeliveryOptions
+    ? deliveryOptions
+    : deliveryOptions.slice(0, 5);
 
   return (
     <footer className="bg-white mt-auto">
@@ -139,7 +145,7 @@ export const Footer = ({ storeData }: { storeData: any }) => {
               </h3>
               {deliveryOptions.length > 0 ? (
                 <ul className="space-y-2.5 text-sm text-gray-600">
-                  {deliveryOptions.map((option: any) => (
+                  {visibleDeliveryOptions.map((option: any) => (
                     <li key={option.id} className="flex justify-between gap-3">
                       <span>{option.location}</span>
                       <span className="text-[var(--brand-primary)] font-medium whitespace-nowrap">
@@ -153,6 +159,20 @@ export const Footer = ({ storeData }: { storeData: any }) => {
                 <p className="text-sm text-gray-600">
                   No delivery options configured yet.
                 </p>
+              )}
+              {deliveryOptions.length > 5 && (
+                <button
+                  type="button"
+                  aria-expanded={showAllDeliveryOptions}
+                  onClick={() =>
+                    setShowAllDeliveryOptions((showing) => !showing)
+                  }
+                  className="mt-3 text-sm font-medium text-[var(--brand-primary)] hover:underline"
+                >
+                  {showAllDeliveryOptions
+                    ? "Show fewer options"
+                    : `View all ${deliveryOptions.length} options`}
+                </button>
               )}
             </div>
           </div>

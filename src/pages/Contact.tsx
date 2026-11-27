@@ -15,6 +15,7 @@ interface ContactProps {
   stateList: any[];
   cityList: any[];
   handleAddressSave: (address: any) => void;
+  isPickup?: boolean;
   setShowAddressModal: (show: boolean) => void;
   currentAddressForm: any;
   handleFormChange: (field: any, value: string) => void;
@@ -38,6 +39,7 @@ const Contact = ({
   stateList,
   cityList,
   handleAddressSave,
+  isPickup = false,
   setShowAddressModal,
   currentAddressForm,
   handleFormChange,
@@ -243,10 +245,12 @@ const Contact = ({
         <div className="flex justify-between items-center mb-5 pb-3 border-b border-gray-100">
           <div>
             <h3 className="font-display text-2xl uppercase tracking-wide text-[var(--brand-primary)]">
-              Delivery Details
+              {isPickup ? "Your Details" : "Delivery Details"}
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
-              Tell couriers where to deliver your order safely and accurately.
+              {isPickup
+                ? "Add your contact details for the pickup order. Country is required."
+                : "Tell couriers where to deliver your order safely and accurately."}
             </p>
           </div>
           <button
@@ -278,7 +282,7 @@ const Contact = ({
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                Last name
+                Last name *
               </label>
               <input
                 type="text"
@@ -707,7 +711,7 @@ const Contact = ({
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
-                State / Region *
+                State / Region{isPickup ? "" : " *"}
               </label>
               <select
                 value={currentAddressForm.state}

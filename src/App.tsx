@@ -14,6 +14,7 @@ import InStore from "./pages/InStore";
 import { OutStore } from "./pages/Outstore";
 import ProductPage from "./pages/ProductPage";
 import Services from "./pages/Services";
+import LoyaltyJoin from "./pages/LoyaltyJoin";
 
 // Bare domain (e.g. https://mycliq.neospringcare.com.ng/) defaults to the out-store view.
 // Redirect (rather than render) so pathname-based "/out" checks keep working.
@@ -50,6 +51,7 @@ function App() {
             element={<Success path="/out" />}
           />
           <Route path="/services" element={<Services />} />
+          <Route path="/loyalty/join/:token" element={<LoyaltyJoin />} />
           <Route path="/services/:serviceId" element={<Services />} />
           <Route path="/services/bookings/:reference" element={<Services />} />
           <Route path="/bookings/:reference" element={<Services />} />

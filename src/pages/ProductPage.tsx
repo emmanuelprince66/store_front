@@ -131,8 +131,12 @@ export const ProductPage = ({ type }: ProductPageProps) => {
   // is pre-computed backend-side from the combo's constituent items.
   const isCombo = product.type === "COMBO";
 
-  const displayPrice =
+  const rawDisplayPrice =
     selectedVariation?.selling_price || product.selling_price || 0;
+  const parsedDisplayPrice = Number(rawDisplayPrice);
+  const displayPrice = Number.isFinite(parsedDisplayPrice)
+    ? parsedDisplayPrice
+    : 0;
   // Number(): the API can send stock as "10.00".
   const displayQuantity =
     Number(selectedVariation?.quantity || product.quantity) ||

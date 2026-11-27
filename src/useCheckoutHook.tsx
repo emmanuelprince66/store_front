@@ -493,6 +493,15 @@ export const useCheckoutHook = ({
   const prevCountryRef = useRef<string>("");
   const prevStateRef = useRef<string>("");
 
+  const hasRequiredOutstoreAddress = (candidate: Address | null) =>
+    Boolean(
+      candidate?.firstName.trim() &&
+        candidate.lastName.trim() &&
+        candidate.phone.trim() &&
+        candidate.email.trim() &&
+        candidate.country,
+    );
+
   useEffect(() => {
     const country = currentAddressForm.country;
     const prevCountry = prevCountryRef.current;
@@ -532,13 +541,15 @@ export const useCheckoutHook = ({
   const handleAddressSave = (newAddress: Address) => {
     // Collection needs someone to hand the goods to, not somewhere to send
     // them: name, phone and email only.
-    const missingContact =
-      !newAddress.firstName || !newAddress.phone || !newAddress.email;
-    const missingDestination =
-      !isPickup && (!newAddress.country || !newAddress.state);
+    const missingContact = !hasRequiredOutstoreAddress(newAddress);
+    const missingDestination = !isPickup && !newAddress.state;
 
     if (missingContact || missingDestination) {
-      toast.error("Please fill in all required fields");
+      toast.error(
+        isPickup
+          ? "Please enter your first name, last name, phone, email, and country."
+          : "Please fill in your name, phone, email, country, and state.",
+      );
       return;
     }
 
@@ -612,8 +623,14 @@ export const useCheckoutHook = ({
     }
 
     if (type === "out-store") {
-      if (!address) {
-        toast.error("Please add delivery details");
+      if (!hasRequiredOutstoreAddress(address)) {
+        toast.error(
+          "Please add your first name, last name, phone, email, and country.",
+        );
+        return false;
+      }
+      if (!isPickup && !address?.state) {
+        toast.error("Please add your delivery state");
         return false;
       }
       if (!isPickup && !selectedShipping) {
