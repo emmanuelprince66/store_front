@@ -1,4 +1,5 @@
 import { ApiError, apiRequest } from "./client";
+import type { StoreTheme } from "../type";
 
 // ============================================================================
 // Types & Contracts
@@ -9,6 +10,9 @@ export interface StoreBusinessInfo {
   name: string;
   currency: string;
   logo?: string | null;
+  banner?: string | null;
+  banners?: string[];
+  theme?: StoreTheme | null;
   phone?: string | null;
   pay_transaction_charges?: boolean;
 }

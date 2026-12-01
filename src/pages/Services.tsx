@@ -50,7 +50,7 @@ import {
   getStoreBanners,
   getStorefrontPath,
 } from "../utils/storefront";
-import { useStoreTheme } from "../utils/theme";
+import { syncThemeCache, useStoreTheme } from "../utils/theme";
 import { isValidAkawopayPhone } from "../utils/akawopay";
 import OtpModal from "./OtpModal";
 
@@ -118,6 +118,7 @@ export const Services = () => {
 
   const storeThemeKey = effectiveSlug || storeDomain;
   const { vars: themeVars } = useStoreTheme(storeData, storeThemeKey, !isFromCache);
+  const storeInfo = storeData?.results?.info;
 
   // View state
   const [activeTab, setActiveTab] = useState<"book" | "lookup">(
@@ -127,6 +128,7 @@ export const Services = () => {
 
   // Catalog state
   const [businessInfo, setBusinessInfo] = useState<StoreBusinessInfo | null>(null);
+  const [businessInfoThemeKey, setBusinessInfoThemeKey] = useState<string>();
   const [services, setServices] = useState<StoreServiceItem[]>([]);
   const [serviceCategories, setServiceCategories] = useState<Category[]>([]);
   // Holds the category id (sent to the API as category_id), not its name.
@@ -135,6 +137,13 @@ export const Services = () => {
   const [servicesRefreshKey, setServicesRefreshKey] = useState(0);
   const [isLoadingServices, setIsLoadingServices] = useState(true);
   const [servicesError, setServicesError] = useState<string | null>(null);
+  const serviceBusinessInfo =
+    businessInfoThemeKey === storeThemeKey ? businessInfo : null;
+
+  useEffect(() => {
+    if (storeInfo?.theme || !serviceBusinessInfo?.theme) return;
+    syncThemeCache(storeThemeKey, { results: { info: serviceBusinessInfo } });
+  }, [storeInfo?.theme, serviceBusinessInfo, storeThemeKey]);
 
   // Selected Service & Dynamic Slots state
   const [selectedService, setSelectedService] = useState<StoreServiceItem | null>(null);
@@ -212,6 +221,7 @@ export const Services = () => {
           controller.signal,
         );
         setBusinessInfo(data.business);
+        setBusinessInfoThemeKey(storeThemeKey);
         setServices(data.services || []);
         // Service categories come from this endpoint, separate from the
         // product categories on the main store response.
@@ -822,6 +832,8 @@ export const Services = () => {
       {/* Universal Navbar */}
       <Navbar
         storeData={storeData}
+        storeName={serviceBusinessInfo?.name}
+        logo={serviceBusinessInfo?.logo}
         categories={serviceCategories}
         selectedCategoryId={selectedCategory}
         onCategoryChange={(catId) => {
@@ -917,8 +929,15 @@ export const Services = () => {
           {/* Hero Banner matching Outstore.tsx */}
           <div className="relative text-white overflow-hidden">
             <HeroBannerCarousel
-              images={getStoreBanners(storeData?.results?.info)}
-              alt={storeData?.results?.info?.name || "Store banner"}
+              images={getStoreBanners({
+                ...storeInfo,
+                logo: storeInfo?.logo || serviceBusinessInfo?.logo || undefined,
+                banner: storeInfo?.banner || serviceBusinessInfo?.banner || undefined,
+                banners: storeInfo?.banners?.length
+                  ? storeInfo.banners
+                  : serviceBusinessInfo?.banners || undefined,
+              })}
+              alt={storeInfo?.name || serviceBusinessInfo?.name || "Store banner"}
             />
 
             <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 lg:py-28">
@@ -927,7 +946,7 @@ export const Services = () => {
                   Discover Our Services
                 </h1>
                 <p className="text-base sm:text-lg text-white/90 max-w-xl">
-                  {storeData?.results?.info?.description ||
+                  {storeInfo?.description ||
                     "Browse our services, choose an available appointment slot, and book online."}
                 </p>
               </div>

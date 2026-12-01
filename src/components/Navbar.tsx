@@ -4,6 +4,8 @@ import CartIcon from "./CartIcon";
 
 interface NavbarProps {
   storeData: any;
+  storeName?: string;
+  logo?: string | null;
   categories: Category[];
   selectedCategoryId: string | null;
   onCategoryChange: (categoryId: string | null) => void;
@@ -14,6 +16,8 @@ interface NavbarProps {
 
 export const Navbar = ({
   storeData,
+  storeName: storeNameOverride,
+  logo: logoOverride,
   categories,
   selectedCategoryId,
   onCategoryChange,
@@ -62,8 +66,8 @@ export const Navbar = ({
   }, []);
 
   const activeCategory = categories.find((c) => c.id === selectedCategoryId);
-  const storeName = storeData?.results?.info?.name || "Store";
-  const logo = storeData?.results?.info?.logo;
+  const storeName = storeData?.results?.info?.name || storeNameOverride || "Store";
+  const logo = storeData?.results?.info?.logo || logoOverride;
   // Same flag the checkout gates the Pay Later option on, so the header can
   // never advertise something the payment screen won't offer.
   const acceptsBnpl = storeData?.results?.info?.enable_bnpl === true;

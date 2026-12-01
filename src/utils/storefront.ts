@@ -65,7 +65,10 @@ const FALLBACK_BANNER =
 /** Hero images in priority order: `banners`, then the single `banner`, then
  * the logo. Returns [] while store info hasn't arrived. */
 export const getStoreBanners = (
-  info: Partial<StoreInfo> | null | undefined,
+  info: (Partial<StoreInfo> & {
+    logo?: string | null;
+    banner?: string | null;
+  }) | null | undefined,
 ): string[] => {
   if (!info) return [];
   const banners = Array.isArray(info.banners)

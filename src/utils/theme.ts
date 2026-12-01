@@ -176,7 +176,7 @@ const toCssVars = (theme: StoreTheme): CSSProperties =>
 // subscribers when the (sanitized) theme actually changed.
 export const syncThemeCache = (
   storeSlug: string | undefined,
-  storeData?: StoreData | null,
+  storeData?: { results?: { info?: { theme?: StoreTheme | null } | null } } | null,
 ) => {
   const rawTheme = storeData?.results?.info?.theme;
   if (!storeSlug || !rawTheme) return;
