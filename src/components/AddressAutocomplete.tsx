@@ -4,6 +4,7 @@ import {
   isGeocodingEnabled,
   type GeocodeSuggestion,
 } from "../utils/geocode";
+import { preloadGoogleMaps } from "../utils/googleMaps";
 
 interface AddressAutocompleteProps {
   value: string;
@@ -49,6 +50,11 @@ const AddressAutocomplete = ({
 
   const enabled = isGeocodingEnabled();
 
+  // Warm Google up while the buyer is still reading the form.
+  useEffect(() => {
+    preloadGoogleMaps();
+  }, []);
+
   // Debounce + fetch. Kept in one effect (rather than a shared useDebounce
   // hook) because this project has no hooks directory to put one in.
   useEffect(() => {
@@ -91,10 +97,24 @@ const AddressAutocomplete = ({
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  const handleSelect = (suggestion: GeocodeSuggestion) => {
+  const handleSelect = async (suggestion: GeocodeSuggestion) => {
     suppressedQuery.current = suggestion.address || suggestion.label;
     setSuggestions([]);
     setIsOpen(false);
+
+    // Google suggestions get their coordinates only now (one details call).
+    // If that fails, keep the text the buyer picked: checkout then falls back
+    // to the city/state centroid, as it always has.
+    if (suggestion.resolve) {
+      setIsSearching(true);
+      const resolved = await suggestion.resolve().catch(() => null);
+      setIsSearching(false);
+      const picked = resolved ?? { ...suggestion, resolve: undefined, city: "" };
+      suppressedQuery.current = picked.address || picked.label;
+      onSelect(picked);
+      return;
+    }
+
     setIsSearching(false);
     onSelect(suggestion);
   };

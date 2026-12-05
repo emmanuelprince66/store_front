@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import AddressAutocomplete from "../components/AddressAutocomplete";
+import PinMap from "../components/PinMap";
+import type { PinSource } from "../useCheckoutHook";
 import { State } from "country-state-city";
 import {
+  cityCentroid,
   fetchAddressFromCoordinates,
   formatAccuracy,
   GOOD_ACCURACY_M,
@@ -21,13 +24,13 @@ interface ContactProps {
   handleFormChange: (field: any, value: string) => void;
   applyAddressSuggestion: (
     suggestion: GeocodeSuggestion,
-    pinSource?: "search" | "gps",
+    pinSource?: PinSource,
     accuracy?: number | null,
   ) => void;
   setCoordinates?: (
     lat: string,
     lng: string,
-    pinSource?: "search" | "gps",
+    pinSource?: PinSource,
     accuracy?: number | null,
   ) => void;
   clearCoordinates?: () => void;
@@ -93,6 +96,43 @@ const Contact = ({
   const hasCoordinates = Boolean(
     currentAddressForm?.latitude && currentAddressForm?.longitude,
   );
+
+  // Where the map opens before there is a pin: the picked city, else the state.
+  const centroid = cityCentroid(
+    currentAddressForm?.country,
+    currentAddressForm?.state,
+    currentAddressForm?.city,
+  );
+  const centroidLat = centroid?.latitude;
+  const centroidLng = centroid?.longitude;
+  const mapFallbackCenter = useMemo(
+    () => (centroidLat && centroidLng ? { lat: Number(centroidLat), lng: Number(centroidLng) } : null),
+    [centroidLat, centroidLng],
+  );
+
+  // The buyer tapped the map or dragged the pin. The pin wins: keep its exact
+  // coordinates, show the address it lands on, and only fill the street field
+  // when it is still empty (it doubles as flat / gate notes).
+  const pinRequest = useRef(0);
+  const handleMapPin = (lat: number, lng: number) => {
+    const latStr = lat.toFixed(6);
+    const lngStr = lng.toFixed(6);
+    const request = ++pinRequest.current;
+    setCoordinates?.(latStr, lngStr, "map", null);
+    setGpsAccuracy(null);
+    setResolvingAddress(true);
+    fetchAddressFromCoordinates(lat, lng)
+      .then((suggestion) => {
+        if (request !== pinRequest.current || !suggestion) return; // a newer pin won
+        setResolvedAddress(suggestion.label || suggestion.address || null);
+        if (!currentAddressForm?.shippingAddress?.trim()) {
+          applyAddressSuggestion({ ...suggestion, latitude: latStr, longitude: lngStr }, "map", null);
+        }
+      })
+      .finally(() => {
+        if (request === pinRequest.current) setResolvingAddress(false);
+      });
+  };
 
   // Applies the best GPS fix seen in the watch window
   const applyBestFix = () => {
@@ -581,6 +621,18 @@ const Contact = ({
           )}
 
           {/* ========================================================== */}
+          {/* MAP PIN (Google only; hidden when Google isn't set up)     */}
+          {/* ========================================================== */}
+          {!isPickup && (
+            <PinMap
+              latitude={currentAddressForm?.latitude}
+              longitude={currentAddressForm?.longitude}
+              fallbackCenter={mapFallbackCenter}
+              onPin={handleMapPin}
+            />
+          )}
+
+          {/* ========================================================== */}
           {/* PINNED STATUS CONFIRMATION CARD (FOR BOTH SEARCH & GPS) */}
           {/* ========================================================== */}
           {hasCoordinates && (
@@ -594,7 +646,9 @@ const Contact = ({
                     <p className="text-xs font-bold text-emerald-950 uppercase tracking-wider">
                       {currentAddressForm.pinSource === "gps"
                         ? "Delivery Location Pinned via GPS"
-                        : "Delivery Location Pinned via Search"}
+                        : currentAddressForm.pinSource === "map"
+                          ? "Delivery Location Pinned on the Map"
+                          : "Delivery Location Pinned via Search"}
                     </p>
 
                     {/* Resolved address or coordinates */}
@@ -622,7 +676,9 @@ const Contact = ({
                               gpsAccuracy,
                             )}`
                           : "Direct satellite fix from your device"
-                        : "Pin coordinates matched from address search"}
+                        : currentAddressForm.pinSource === "map"
+                          ? "You placed this pin yourself"
+                          : "Pin coordinates matched from address search"}
                     </p>
                   </div>
                 </div>

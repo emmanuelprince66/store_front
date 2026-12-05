@@ -59,11 +59,13 @@ interface Address {
    * Set when the buyer picks an address suggestion or captures GPS. */
   latitude?: string;
   longitude?: string;
-  /** Sourced via "search" autocomplete or device "gps" */
-  pinSource?: "search" | "gps" | null;
+  /** Sourced via "search" autocomplete, device "gps", or a pin placed/dragged on the "map" */
+  pinSource?: PinSource | null;
   /** Radius of uncertainty in metres for GPS fixes */
   gpsAccuracy?: number | null;
 }
+
+export type PinSource = "search" | "gps" | "map";
 
 interface CustomerDetails {
   name: string;
@@ -388,7 +390,8 @@ export const useCheckoutHook = ({
       // (the street field serves as apartment/gate details for the rider), but changing country
       // or state does clear them since the order moves to a different region.
       // If coordinates came from search, typing any location field clears them so stale coordinates aren't kept.
-      if (prev?.pinSource === "gps") {
+      // A pin the buyer placed on the map is as deliberate as a GPS fix.
+      if (prev?.pinSource === "gps" || prev?.pinSource === "map") {
         if (field === "country" || field === "state") {
           next.latitude = "";
           next.longitude = "";
@@ -409,7 +412,7 @@ export const useCheckoutHook = ({
   // ISO codes for country/state, so resolved names are mapped back first.
   const applyAddressSuggestion = (
     suggestion: GeocodeSuggestion,
-    pinSource: "search" | "gps" = "search",
+    pinSource: PinSource = "search",
     gpsAccuracy?: number | null,
   ) => {
     setEditAddress((prev) => {
@@ -441,7 +444,7 @@ export const useCheckoutHook = ({
   const setCoordinates = (
     latitude: string,
     longitude: string,
-    pinSource: "search" | "gps" = "gps",
+    pinSource: PinSource = "gps",
     gpsAccuracy?: number | null,
   ) => {
     setEditAddress((prev) => ({

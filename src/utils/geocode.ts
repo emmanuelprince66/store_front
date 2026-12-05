@@ -1,6 +1,13 @@
 import { City, State } from "country-state-city";
+import { googleAddressSuggestions, googleReverseGeocode, isGoogleMapsEnabled } from "./googleMaps";
 
-// Address autocomplete + coordinate resolution, powered by Geoapify.
+// Address autocomplete + coordinate resolution.
+//
+// Providers, best first (each one falls through to the next when it is not
+// configured, refuses, or finds nothing):
+//   search:   Google Places (New)  →  Geoapify
+//   reverse:  Google Geocoding     →  Geoapify  →  OpenStreetMap Nominatim
+// Google lives in ./googleMaps.ts and is optional (VITE_GOOGLE_MAPS_API_KEY).
 //
 // Coordinates go out with the delivery address on
 // POST /order/fetch_shipment_rate/{business_id}/ so Shipbubble doesn't have to
@@ -55,6 +62,9 @@ export interface GeocodeSuggestion {
   longitude: string;
   /** Geoapify result_type — "building"/"street" are precise, "city" is coarse. */
   precision: string;
+  /** Google suggestions carry no coordinates until picked: call this to get them
+   * (one place-details call, which also closes the billing session). */
+  resolve?: () => Promise<GeocodeSuggestion | null>;
 }
 
 export interface Coordinates {
@@ -62,7 +72,7 @@ export interface Coordinates {
   longitude: string;
 }
 
-export const isGeocodingEnabled = () => Boolean(API_KEY);
+export const isGeocodingEnabled = () => isGoogleMapsEnabled() || Boolean(API_KEY);
 
 const toFixed6 = (v: unknown): string => {
   const num = Number(v);
@@ -123,9 +133,15 @@ export const fetchAddressSuggestions = async (
   query: string,
   countryCode?: string,
 ): Promise<GeocodeSuggestion[]> => {
-  if (!API_KEY) return [];
   const text = (query || "").trim();
   if (text.length < 3) return [];
+
+  // 1. Google, when configured and healthy. No results → still try Geoapify.
+  const google = await googleAddressSuggestions(text, countryCode);
+  if (google && google.length > 0) return google;
+
+  // 2. Geoapify (what the store used before Google).
+  if (!API_KEY) return [];
 
   const params = new URLSearchParams({
     text,
@@ -164,6 +180,10 @@ export const fetchAddressFromCoordinates = async (
   latitude: number,
   longitude: number,
 ): Promise<GeocodeSuggestion | null> => {
+  // 0. Google, when configured and healthy.
+  const google = await googleReverseGeocode(latitude, longitude);
+  if (google) return google;
+
   // 1. Try Geoapify if API_KEY is available
   if (API_KEY) {
     try {
